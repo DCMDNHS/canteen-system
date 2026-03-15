@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DCMDH Order System</title>
+  <style>
+    :root { --primary: #1b5e20; --secondary: #2e7d32; --light: #e8f5e9; --text: #333; --bg: #f4f4f4;}
+    body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: var(--bg); color: var(--text); padding: 15px; margin: 0;}
+    .wrapper { max-width: 600px; margin: 0 auto; padding-top: 10px; }
+    .school-logo { display: block; margin: 0 auto 20px auto; max-width: 120px; border-radius: 50%; border: 3px solid var(--primary); }
+    .card { background: white; padding: 25px; border-radius: 10px; border-top: 6px solid var(--primary); margin-bottom: 20px;}
+    h2 { color: var(--primary); text-align: center; margin-top: 0; }
+    .nav { text-align: center; margin-bottom: 15px; background: white; padding: 10px; border-radius: 8px; }
+    .nav a { margin: 0 10px; color: var(--secondary); text-decoration: none; font-weight: bold; cursor: pointer; }
+    .nav a.active { border-bottom: 2px solid var(--primary); color: var(--primary); }
+    .form-group { margin-bottom: 15px; }
+    label { display: block; font-weight: bold; margin-bottom: 5px; font-size: 14px; color: #555;}
+    input, select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; font-size: 15px;}
+    .amount-display { font-size: 20px; font-weight: bold; color: var(--primary); text-align: right; margin: 15px 0; background: var(--light); padding: 10px; border-radius: 5px;}
+    button { background-color: var(--secondary); color: white; padding: 12px 20px; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; width: 100%; font-weight: bold;}
+    button:disabled { background-color: #9e9e9e; cursor: not-allowed; }
+    .cancel-btn { background-color: #d32f2f; margin-top: 10px; }
+    #messageBox { display: none; padding: 15px; margin-bottom: 15px; border-radius: 5px; text-align: center; font-weight: bold;}
+    .success { background-color: #c8e6c9; color: #2e7d32; }
+    .error { background-color: #ffcdd2; color: #c62828; }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <img src="https://i.ibb.co/Gq930zD/FB-IMG-1773445511423.jpg" alt="Logo" class="school-logo">
+    
+    <div class="nav">
+      <a onclick="showSection('newOrder', this)" class="active" id="navCreate">Create Order</a> | 
+      <a onclick="showSection('manageOrder', this)" id="navManage">Manage Order</a> |
+      <a href="view_products.html">View Menu</a>
+    </div>
+    
+    <div id="messageBox"></div>
+
+    <div class="card" id="newOrderSection">
+      <h2>DCMDH Canteen Order</h2>
+      <div class="form-group"><label>Full Name</label><input type="text" id="sName" placeholder="Juan Dela Cruz"></div>
+      <div style="display: flex; gap: 10px;">
+        <div class="form-group" style="flex: 1;"><label>Grade</label><input type="text" id="sGrade"></div>
+        <div class="form-group" style="flex: 1;"><label>Section</label><input type="text" id="sSection"></div>
+      </div>
+      <div class="form-group"><label>LRN</label><input type="text" id="sLrn" placeholder="12-digit LRN"></div>
+      
+      <div style="display: flex; gap: 10px;">
+        <div class="form-group" style="flex: 3;">
+          <label>Select Item</label>
+          <select id="sOrder" onchange="calculateAmount()"><option value="">Loading menu...</option></select>
+        </div>
+        <div class="form-group" style="flex: 1;">
+          <label>Qty</label>
+          <input type="number" id="sQty" value="1" min="1" oninput="calculateAmount()">
+        </div>
+      </div>
+
+      <div class="amount-display">Total to Pay: ₱<span id="sAmount">0.00</span></div>
+      <div class="form-group"><label>Expected Pick-up Time</label><input type="time" id="sTime"></div>
+      <button onclick="submitOrder()" id="submitBtn">Submit Order</button>
+    </div>
+
+    <div class="card" id="manageOrderSection" style="display:none;">
+      <h2>Manage Order</h2>
+      <p style="text-align:center; font-size:13px; color:#666;">Edit within 5 mins, or Cancel within 6 mins.</p>
+      <div class="form-group"><label>Order ID</label><input type="text" id="mOrderId" placeholder="ORD-123456"></div>
+      <button onclick="verifyOrderToEdit()" id="findBtn">Find Order</button>
+      
+      <div id="editFields" style="display:none; margin-top:20px; border-top:1px solid #ddd; padding-top:15px;">
+        <div style="display: flex; gap: 10px;">
+          <div class="form-group" style="flex: 3;">
+            <label>Change Item To:</label>
+            <select id="mOrder" onchange="calculateEditAmount()"></select>
+          </div>
+          <div class="form-group" style="flex: 1;">
+            <label>New Qty:</label>
+            <input type="number" id="mQty" value="1" min="1" oninput="calculateEditAmount()">
+          </div>
+        </div>
+        <div class="amount-display">New Total: ₱<span id="mAmount">0.00</span></div>
+        <button onclick="saveEdit()" id="saveBtn">Save Changes</button>
+        <button class="cancel-btn" id="cancelBtn" onclick="cancelOrder()">Cancel Entire Order</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbxAyNYpBOmDjJZt0Xuu7IqLYk2RuOohrC3Wi2T6eLkehB5MQNar_5GyQR6V0OXXxyNL/exec";
+
+    window.onload = async function() {
+      try {
+        const res = await fetch(`${API_URL}?action=getAvailableProducts`);
+        const items = await res.json();
+        let options = '<option value="">-- Select an item --</option>';
+        items.forEach(item => {
+          let stockLabel = item.stock !== "" ? ` (${item.stock} Left)` : "";
+          options += `<option value="${item.name}" data-price="${item.price}">${item.name}${stockLabel} - ₱${item.price}</option>`;
+        });
+        document.getElementById('sOrder').innerHTML = options;
+        document.getElementById('mOrder').innerHTML = options;
+      } catch (e) { document.getElementById('sOrder').innerHTML = '<option value="">Error loading menu</option>'; }
+    };
+
+    function showSection(section, element) {
+      document.getElementById('newOrderSection').style.display = section === 'newOrder' ? 'block' : 'none';
+      document.getElementById('manageOrderSection').style.display = section === 'manageOrder' ? 'block' : 'none';
+      document.getElementById('messageBox').style.display = 'none';
+      document.getElementById('navCreate').classList.remove('active');
+      document.getElementById('navManage').classList.remove('active');
+      if(element) element.classList.add('active');
+    }
+
+    function showMessage(msg, isSuccess) {
+      const box = document.getElementById('messageBox');
+      box.textContent = msg;
+      box.className = isSuccess ? 'success' : 'error';
+      box.style.display = 'block';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function calculateAmount() {
+      const opt = document.getElementById('sOrder').options[document.getElementById('sOrder').selectedIndex];
+      const price = opt && opt.dataset.price ? parseFloat(opt.dataset.price) : 0;
+      let qty = parseInt(document.getElementById('sQty').value) || 1;
+      document.getElementById('sAmount').textContent = (price * qty).toFixed(2);
+    }
+
+    function calculateEditAmount() {
+      const opt = document.getElementById('mOrder').options[document.getElementById('mOrder').selectedIndex];
+      const price = opt && opt.dataset.price ? parseFloat(opt.dataset.price) : 0;
+      let qty = parseInt(document.getElementById('mQty').value) || 1;
+      document.getElementById('mAmount').textContent = (price * qty).toFixed(2);
+    }
+
+    function verifyOrderToEdit() {
+      if(!document.getElementById('mOrderId').value.trim()) return showMessage("Enter Order ID first.", false);
+      document.getElementById('messageBox').style.display = 'none';
+      document.getElementById('editFields').style.display = 'block';
+    }
+
+    async function submitOrder() {
+      const itemName = document.getElementById('sOrder').value;
+      let qty = parseInt(document.getElementById('sQty').value) || 1;
+      const data = {
+        name: document.getElementById('sName').value, grade: document.getElementById('sGrade').value,
+        section: document.getElementById('sSection').value, lrn: document.getElementById('sLrn').value,
+        itemName: itemName, itemQty: qty, orderString: qty + "x " + itemName, 
+        amount: document.getElementById('sAmount').textContent, pickupTime: document.getElementById('sTime').value
+      };
+
+      if(!data.name || !itemName || !data.pickupTime) return showMessage("Fill required fields.", false);
+      
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true; btn.textContent = "Processing...";
+      showMessage("Submitting...", true);
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'addOrder', payload: data })
+        });
+        const result = await res.json();
+        if(result.success) {
+          showMessage(`🎉 Success! Order ID: ${result.orderId}. PLEASE SAVE THIS ID!`, true);
+          ['sName', 'sGrade', 'sSection', 'sLrn', 'sOrder', 'sTime'].forEach(id => document.getElementById(id).value = '');
+          document.getElementById('sQty').value = '1'; document.getElementById('sAmount').textContent = '0.00';
+          setTimeout(() => location.reload(), 3000); 
+        } else { showMessage(result.message || "Order failed.", false); }
+      } catch(e) { showMessage("Network error.", false); }
+      btn.disabled = false; btn.textContent = "Submit Order";
+    }
+
+    async function saveEdit() {
+      const orderId = document.getElementById('mOrderId').value.trim();
+      const itemName = document.getElementById('mOrder').value;
+      let qty = parseInt(document.getElementById('mQty').value) || 1;
+      const newAmount = document.getElementById('mAmount').textContent;
+      
+      if(!itemName || !orderId) return showMessage("Need Order ID and Item.", false);
+
+      const btn = document.getElementById('saveBtn');
+      btn.disabled = true; btn.textContent = "Saving...";
+      
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'editOrder', orderId: orderId, newOrder: qty + "x " + itemName, newItemName: itemName, newItemQty: qty, newAmount: newAmount })
+        });
+        const result = await res.json();
+        showMessage(result.message, result.success);
+        if(result.success) setTimeout(() => location.reload(), 2000);
+      } catch(e) { showMessage("Network error.", false); }
+      btn.disabled = false; btn.textContent = "Save Changes";
+    }
+
+    let cancelConfirmActive = false;
+    async function cancelOrder() {
+      const btn = document.getElementById('cancelBtn');
+      const orderId = document.getElementById('mOrderId').value.trim();
+      if(!orderId) return showMessage("Enter Order ID first.", false);
+
+      if (!cancelConfirmActive) {
+        cancelConfirmActive = true; btn.textContent = "Confirm Cancel? Click again"; btn.style.backgroundColor = "#9c1414";
+        setTimeout(() => { if(cancelConfirmActive){ cancelConfirmActive = false; btn.textContent = "Cancel Entire Order"; btn.style.backgroundColor = "#d32f2f"; }}, 4000);
+        return;
+      }
+      cancelConfirmActive = false; btn.disabled = true; btn.textContent = "Cancelling & Returning Stock...";
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'cancelOrder', orderId: orderId })
+        });
+        const result = await res.json();
+        showMessage(result.message, result.success);
+      } catch(e) { showMessage("Error.", false); }
+      btn.disabled = false; btn.textContent = "Cancel Entire Order"; btn.style.backgroundColor = "#d32f2f";
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DCMDH View Orders</title>
+  <style>
+    :root { --primary: #1b5e20; --secondary: #2e7d32; --light: #e8f5e9; --text: #333; }
+    body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: var(--light); color: var(--text); padding: 20px; margin:0;}
+    .container { max-width: 1000px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); border-top: 5px solid var(--primary); overflow-x: auto;}
+    .school-logo { display: block; margin: 0 auto 15px auto; max-width: 120px; border-radius: 50%; border: 3px solid var(--primary); }
+    h2 { color: var(--primary); text-align: center; border-bottom: 2px solid var(--light); padding-bottom: 10px; margin-top: 10px;}
+    .nav { text-align: center; margin-bottom: 20px; }
+    .nav a { margin: 0 10px; color: var(--secondary); text-decoration: none; font-weight: bold; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; min-width: 800px; }
+    th, td { border: 1px solid #ddd; padding: 12px 10px; text-align: left; font-size: 14px;}
+    th { background-color: var(--primary); color: white; }
+    .status-active { color: #2e7d32; font-weight: bold; background: #c8e6c9; padding: 3px 8px; border-radius: 12px;}
+    .status-cancelled { color: #c62828; font-weight: bold; background: #ffcdd2; padding: 3px 8px; border-radius: 12px;}
+    button { background-color: var(--secondary); color: white; padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; display: block; margin: 0 auto;}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <img src="https://i.ibb.co/Gq930zD/FB-IMG-1773445511423.jpg" alt="Logo" class="school-logo">
+    <div class="nav">
+      <a href="admin.html">Manage Products</a> | 
+      <a href="student.html">Order System</a>
+    </div>
+    <h2>DCMDH All Canteen Orders</h2>
+    <button onclick="fetchOrders()" id="refreshBtn">🔄 Refresh Orders List</button>
+    <div id="tableContainer"><p style="text-align:center; margin-top: 20px;">Loading orders...</p></div>
+  </div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbxAyNYpBOmDjJZt0Xuu7IqLYk2RuOohrC3Wi2T6eLkehB5MQNar_5GyQR6V0OXXxyNL/exec";
+
+    async function fetchOrders() {
+      const btn = document.getElementById('refreshBtn');
+      const container = document.getElementById('tableContainer');
+      btn.disabled = true; btn.textContent = "Loading...";
+
+      try {
+        const res = await fetch(`${API_URL}?action=getOrders`);
+        const orders = await res.json();
+        if(orders.length === 0) {
+          container.innerHTML = "<p style='text-align:center;'>No orders found.</p>";
+        } else {
+          let html = "<table><tr><th>Order ID</th><th>Time</th><th>Name</th><th>Gr/Sec</th><th>Order</th><th>Amount</th><th>Pick-Up</th><th>Status</th></tr>";
+          orders.forEach(o => {
+            let date = new Date(o.timestamp).toLocaleString();
+            let statusClass = o.status === "Active" ? "status-active" : "status-cancelled";
+            html += `<tr>
+              <td>${o.orderId}</td><td>${date}</td><td><b>${o.name}</b></td>
+              <td>${o.grade} - ${o.section}</td><td>${o.order}</td><td>₱${o.amount}</td>
+              <td>${o.pickup}</td><td><span class="${statusClass}">${o.status}</span></td>
+            </tr>`;
+          });
+          container.innerHTML = html + "</table>";
+        }
+      } catch (e) { container.innerHTML = "<p style='color: red; text-align:center;'>Failed to load orders.</p>"; }
+      btn.disabled = false; btn.textContent = "🔄 Refresh Orders List";
+    }
+
+    window.onload = fetchOrders;
+  </script>
+</body>
+</html>

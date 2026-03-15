@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DCMDH Canteen Menu</title>
+  <style>
+    :root { --primary: #1b5e20; --secondary: #2e7d32; --light: #e8f5e9; --text: #333; }
+    body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: var(--light); color: var(--text); padding: 20px; margin:0;}
+    .container { max-width: 600px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; border-top: 5px solid var(--primary); }
+    .school-logo { display: block; margin: 0 auto 15px auto; max-width: 120px; border-radius: 50%; border: 3px solid var(--primary); }
+    h2 { color: var(--primary); text-align: center; border-bottom: 2px solid var(--light); padding-bottom: 10px;}
+    .nav { text-align: center; margin-bottom: 20px; }
+    .nav a { margin: 0 10px; color: var(--secondary); text-decoration: none; font-weight: bold; }
+    button { background-color: var(--secondary); color: white; padding: 8px 15px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; display: block; margin: 0 auto 20px auto;}
+    .menu-item { display: flex; justify-content: space-between; padding: 15px; border-bottom: 1px solid #eee; align-items: center;}
+    .item-name { font-size: 18px; font-weight: bold; color: var(--text); }
+    .item-price { font-size: 18px; font-weight: bold; color: var(--primary); background: var(--light); padding: 5px 12px; border-radius: 20px;}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <img src="https://i.ibb.co/Gq930zD/FB-IMG-1773445511423.jpg" alt="Logo" class="school-logo">
+    <div class="nav">
+      <a href="student.html">Back to Ordering Form</a>
+    </div>
+    <h2>DCMDH Available Menu</h2>
+    <button onclick="fetchMenu()" id="refreshBtn">🔄 Refresh Menu</button>
+    <div id="menuContainer"><p style="text-align:center;">Loading menu...</p></div>
+  </div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbxAyNYpBOmDjJZt0Xuu7IqLYk2RuOohrC3Wi2T6eLkehB5MQNar_5GyQR6V0OXXxyNL/exec";
+
+    async function fetchMenu() {
+      const btn = document.getElementById('refreshBtn');
+      const container = document.getElementById('menuContainer');
+      btn.disabled = true; btn.textContent = "Loading...";
+
+      try {
+        const res = await fetch(`${API_URL}?action=getAvailableProducts`);
+        const items = await res.json();
+        if(items.length === 0) {
+          container.innerHTML = "<p style='text-align:center;'>No items available right now.</p>";
+        } else {
+          let html = "";
+          items.forEach(item => {
+            let stockLabel = item.stock !== "" ? `<span style="font-size: 13px; color: #666; font-weight: normal; margin-left: 5px;">(${item.stock} Left)</span>` : "";
+            html += `<div class="menu-item">
+              <span class="item-name">${item.name}${stockLabel}</span>
+              <span class="item-price">₱${item.price}</span>
+            </div>`;
+          });
+          container.innerHTML = html;
+        }
+      } catch (e) { container.innerHTML = "<p style='color: red; text-align:center;'>Failed to load menu.</p>"; }
+      btn.disabled = false; btn.textContent = "🔄 Refresh Menu";
+    }
+    window.onload = fetchMenu;
+  </script>
+</body>
+</html>

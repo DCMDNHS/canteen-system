@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DCMDH Canteen Admin</title>
+  <style>
+    :root { --primary: #1b5e20; --secondary: #2e7d32; --light: #e8f5e9; --text: #333; }
+    body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: var(--light); color: var(--text); padding: 20px; }
+    .container { max-width: 800px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); border-top: 5px solid var(--primary); }
+    .school-logo { display: block; margin: 0 auto 15px auto; max-width: 120px; border-radius: 50%; border: 3px solid var(--primary); }
+    h2 { color: var(--primary); text-align: center; border-bottom: 2px solid var(--light); padding-bottom: 10px; margin-top: 10px;}
+    .nav { text-align: center; margin-bottom: 20px; }
+    .nav a { margin: 0 10px; color: var(--secondary); text-decoration: none; font-weight: bold; }
+    .nav a:hover { text-decoration: underline; }
+    .form-row { display: flex; gap: 15px; margin-bottom: 15px; flex-wrap: wrap; }
+    .form-group { flex: 1; display: flex; flex-direction: column; min-width: 120px;}
+    label { font-weight: bold; margin-bottom: 5px; color: var(--secondary); font-size: 14px; }
+    input { padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-size: 15px; }
+    button { background-color: var(--secondary); color: white; padding: 12px; border: none; border-radius: 4px; cursor: pointer; width: 100%; font-weight: bold; font-size: 16px;}
+    button:hover { background-color: var(--primary); }
+    button:disabled { background-color: #9e9e9e; cursor: not-allowed; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+    th { background-color: var(--primary); color: white; }
+    .status-btn { padding: 6px 12px; font-size: 13px; color: white; border: none; border-radius: 3px; cursor: pointer;}
+    .btn-avail { background-color: #4CAF50; }
+    .btn-unavail { background-color: #f44336; }
+    .stock-badge { background: #e0e0e0; padding: 3px 8px; border-radius: 10px; font-weight: bold; font-size: 13px;}
+    #adminMsg { display: none; padding: 12px; margin-bottom: 15px; border-radius: 4px; text-align: center; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <img src="https://i.ibb.co/Gq930zD/FB-IMG-1773445511423.jpg" alt="Logo" class="school-logo">
+    <div class="nav">
+      <a href="student.html">Order System</a> | 
+      <a href="view_orders.html">View Orders</a> | 
+      <a href="view_products.html">View Menu</a>
+    </div>
+    <h2>DCMDH Inventory Management</h2>
+    
+    <div id="adminMsg"></div>
+
+    <div class="form-row">
+      <div class="form-group" style="flex: 2;">
+        <label>Product Name</label>
+        <input type="text" id="prodName" placeholder="e.g. Chicken Sandwich">
+      </div>
+      <div class="form-group" style="flex: 1;">
+        <label>Price (PHP)</label>
+        <input type="number" id="prodPrice" placeholder="50">
+      </div>
+      <div class="form-group" style="flex: 1;">
+        <label>Stock Qty (Leave blank if unlimited)</label>
+        <input type="number" id="prodQty" placeholder="e.g. 30">
+      </div>
+    </div>
+    <button onclick="addProduct()" id="addBtn">Add to Inventory</button>
+
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 40px;">
+      <h3 style="color: var(--primary); margin: 0;">Current Inventory</h3>
+      <button onclick="loadProducts()" id="refreshBtn" style="width: auto; padding: 6px 12px; font-size: 14px;">Refresh List</button>
+    </div>
+    
+    <div id="tableContainer" style="overflow-x: auto; margin-top: 10px;"><p style="text-align: center;">Loading products...</p></div>
+  </div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbxAyNYpBOmDjJZt0Xuu7IqLYk2RuOohrC3Wi2T6eLkehB5MQNar_5GyQR6V0OXXxyNL/exec";
+
+    function showMessage(msg, isError) {
+      const box = document.getElementById('adminMsg');
+      box.style.display = 'block';
+      box.style.backgroundColor = isError ? '#ffcdd2' : '#c8e6c9';
+      box.style.color = isError ? '#c62828' : '#2e7d32';
+      box.textContent = msg;
+      setTimeout(() => box.style.display = 'none', 4000);
+    }
+
+    async function loadProducts() {
+      const btn = document.getElementById('refreshBtn');
+      btn.disabled = true; btn.textContent = "Loading...";
+      try {
+        const res = await fetch(`${API_URL}?action=getProducts`);
+        const products = await res.json();
+        if(products.length === 0) {
+          document.getElementById('tableContainer').innerHTML = "<p style='text-align:center;'>No products found.</p>";
+        } else {
+          let html = "<table><tr><th>Product Name</th><th>Price</th><th>Live Stock</th><th>Status</th><th>Toggle</th></tr>";
+          products.forEach(p => {
+            let statusClass = p.available === "Yes" ? "btn-avail" : "btn-unavail";
+            let stockDisplay = (p.stock === "" || p.stock === undefined) ? "Unlimited" : p.stock;
+            html += `<tr>
+              <td>${p.name}</td><td>₱${p.price}</td>
+              <td><span class="stock-badge">${stockDisplay}</span></td>
+              <td><b>${p.available === 'Yes' ? 'Available':'Out of Stock'}</b></td>
+              <td><button class="status-btn ${statusClass}" onclick="toggleStatus('${p.id}', '${p.available}', this)">${p.available === 'Yes' ? 'Disable':'Enable'}</button></td>
+            </tr>`;
+          });
+          document.getElementById('tableContainer').innerHTML = html + "</table>";
+        }
+      } catch (e) { document.getElementById('tableContainer').innerHTML = "<p style='color:red;'>Connection error.</p>"; }
+      btn.disabled = false; btn.textContent = "Refresh List";
+    }
+
+    async function addProduct() {
+      const name = document.getElementById('prodName').value.trim();
+      const price = document.getElementById('prodPrice').value;
+      const qty = document.getElementById('prodQty').value;
+      
+      if(!name || !price) return showMessage("Please fill Name and Price.", true);
+      
+      const btn = document.getElementById('addBtn');
+      btn.disabled = true; btn.textContent = "Saving...";
+      
+      try {
+        await fetch(API_URL, {
+          method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'addProduct', name: name, price: price, stock: qty })
+        });
+        document.getElementById('prodName').value = '';
+        document.getElementById('prodPrice').value = '';
+        document.getElementById('prodQty').value = '';
+        showMessage("Product added!", false);
+        loadProducts();
+      } catch (e) { showMessage("Failed to save.", true); }
+      btn.disabled = false; btn.textContent = "Add to Inventory";
+    }
+
+    async function toggleStatus(id, currentStatus, btn) {
+      btn.disabled = true; btn.textContent = "...";
+      await fetch(API_URL, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'toggleProduct', id: id, currentStatus: currentStatus })
+      });
+      loadProducts();
+    }
+
+    window.onload = loadProducts;
+  </script>
+</body>
+</html>
